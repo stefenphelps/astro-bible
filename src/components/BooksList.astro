@@ -2,7 +2,6 @@
 import slugify from "slugify";
 import {
   defaultTranslationId,
-  translationMeta,
   type TranslationId,
 } from "../content/translations";
 
@@ -111,7 +110,6 @@ const isDefaultTranslation = translation === defaultTranslationId;
   import { defaultTranslationId, translationMeta } from "../content/translations";
 
   const books = document.querySelectorAll<HTMLElement>("[data-book-item]");
-  const translationIds = translationMeta.map(({ id }) => id);
 
   const updateHomepageLinks = (translationId: string) => {
     books.forEach((book) => {
@@ -142,9 +140,8 @@ const isDefaultTranslation = translation === defaultTranslationId;
   if (window.location.pathname === "/") {
     const storedTranslation = localStorage.getItem("translation");
     const homepageTranslation =
-      storedTranslation && translationIds.includes(storedTranslation)
-        ? storedTranslation
-        : defaultTranslationId;
+      translationMeta.find(({ id }) => id === storedTranslation)?.id ??
+      defaultTranslationId;
 
     if (homepageTranslation !== defaultTranslationId) {
       updateHomepageLinks(homepageTranslation);
