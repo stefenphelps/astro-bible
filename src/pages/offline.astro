@@ -1,0 +1,41 @@
+---
+export const prerender = true;
+
+import { SITE_NAME } from "../consts";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Offline | {SITE_NAME}</title>
+    <style is:inline>
+      :root {
+        color-scheme: light dark;
+        background: light-dark(#fff7ed, #292524);
+        color: light-dark(#292524, #fff7ed);
+        font-family: system-ui, sans-serif;
+      }
+
+      main {
+        max-width: 35rem;
+        margin: 12vh auto 0;
+        padding: 1rem;
+        line-height: 1.5;
+      }
+
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>This page is unavailable offline</h1>
+      <p>You can still read the ESV. Reconnect to open other translations.</p>
+      <a href="/">Browse the ESV Bible</a>
+    </main>
+  </body>
+</html>

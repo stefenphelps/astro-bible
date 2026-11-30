@@ -259,7 +259,14 @@ import {
       ? firstPathPart
       : defaultTranslation;
   const storedTranslation = localStorage.getItem("translation");
-  translationSelect.value = storedTranslation || currentTranslation;
+  const syncTranslationSelect = () => {
+    translationSelect.value = navigator.onLine
+      ? storedTranslation || currentTranslation
+      : currentTranslation;
+  };
+  syncTranslationSelect();
+  window.addEventListener("online", syncTranslationSelect);
+  window.addEventListener("offline", syncTranslationSelect);
 
   const storeVersePosition = () => {
     const verses = Array.from(document.querySelectorAll(".chapter p"));

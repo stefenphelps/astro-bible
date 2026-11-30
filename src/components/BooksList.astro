@@ -138,13 +138,18 @@ const isDefaultTranslation = translation === defaultTranslationId;
   };
 
   if (window.location.pathname === "/") {
-    const storedTranslation = localStorage.getItem("translation");
-    const homepageTranslation =
-      translationMeta.find(({ id }) => id === storedTranslation)?.id ??
-      defaultTranslationId;
-
-    if (homepageTranslation !== defaultTranslationId) {
+    const syncHomepageLinks = () => {
+      const storedTranslation = navigator.onLine
+        ? localStorage.getItem("translation")
+        : defaultTranslationId;
+      const homepageTranslation =
+        translationMeta.find(({ id }) => id === storedTranslation)?.id ??
+        defaultTranslationId;
       updateHomepageLinks(homepageTranslation);
-    }
+    };
+
+    syncHomepageLinks();
+    window.addEventListener("online", syncHomepageLinks);
+    window.addEventListener("offline", syncHomepageLinks);
   }
 </script>

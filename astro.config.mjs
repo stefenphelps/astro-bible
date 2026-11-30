@@ -30,15 +30,35 @@ export default defineConfig({
     },
   },
   integrations: [
-    sitemap(),
+    sitemap({ filter: (page) => new URL(page).pathname !== "/offline/" }),
     AstroPWAIntegration({
       includeManifestIcons: false,
       generateSW: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
-        globIgnores: ["**/kjv/**", "**/niv/**", "**/nlt/**"],
+        globIgnores: ["404.html", "{esv,kjv,niv,nlt}/**"],
+        // Netlify adds dpl to hashed asset URLs for deploy skew protection.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^dpl$/],
+        urlManipulation: ({ url }) => {
+          if (url.pathname !== "/esv" && !url.pathname.startsWith("/esv/")) {
+            return [];
+          }
+
+          // Both ESV URL forms can use the same precached reading pages.
+          const canonical = new URL(url);
+          canonical.pathname = `${url.pathname.slice(4).replace(/\/$/, "")}/`;
+          return [canonical];
+        },
+        navigateFallback: null,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, sameOrigin }) =>
+              sameOrigin && request.mode === "navigate",
+            handler: "NetworkOnly",
+            options: { precacheFallback: { fallbackURL: "/offline/" } },
+          },
+        ],
       },
       manifest: {
-        base: "/",
         scope: "/",
         orientation: "portrait-primary",
         name: "The Simple Bible",
@@ -50,28 +70,28 @@ export default defineConfig({
             src: "/screenshots/home-dark.PNG",
             sizes: "1179x2556",
             type: "image/png",
-            platform: "narrow",
+            form_factor: "narrow",
             label: "Homescreen in dark mode",
           },
           {
             src: "/screenshots/home-light.PNG",
             sizes: "1179x2556",
             type: "image/png",
-            platform: "narrow",
+            form_factor: "narrow",
             label: "Homescreen in light mode",
           },
           {
             src: "/screenshots/verse-dark.PNG",
             sizes: "1179x2556",
             type: "image/png",
-            platform: "narrow",
+            form_factor: "narrow",
             label: "Genesis 1:2 in dark mode",
           },
           {
             src: "/screenshots/verse-light.PNG",
             sizes: "1179x2556",
             type: "image/png",
-            platform: "narrow",
+            form_factor: "narrow",
             label: "Genesis 1:2 in light mode",
           },
         ],
@@ -79,7 +99,6 @@ export default defineConfig({
         theme_color: "#292524",
         background_color: "#292524",
         display: "standalone",
-        includeAssets: ["*.{png,ico,svg,jpg,xml}"],
         icons: [
           {
             src: "/pwa-192x192.png",
@@ -88,7 +107,7 @@ export default defineConfig({
             purpose: "any",
           },
           {
-            src: "/pwa-512x512.png",
+            src: "/pwa-maskable-512x512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
