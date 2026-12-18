@@ -99,6 +99,7 @@ const allStructuredData = [
       });
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="apple-mobile-web-app-title" content="Bible" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -132,17 +133,20 @@ const allStructuredData = [
     <StructuredData data={allStructuredData} />
     {pwaInfo && <Fragment set:html={pwaInfo.webManifest.linkTag} />}
     <script is:inline>
-      // purposefully make render blocking to prevent flash of wrong theme
-      const setColorScheme = (value) => {
-        document.documentElement.dataset.colorScheme = value;
-        document.documentElement.style.colorScheme = value;
-        localStorage.setItem("color-scheme", value);
-      };
-
+      // Apply the saved theme before paint, including the installed app's toolbar.
+      const root = document.documentElement;
       const storedScheme = localStorage.getItem("color-scheme");
-      if (storedScheme) {
-        setColorScheme(storedScheme);
-      }
+      if (storedScheme) root.dataset.colorScheme = storedScheme;
+      const systemDark = matchMedia("(prefers-color-scheme: dark)");
+      const syncTheme = () => {
+        const scheme = root.dataset.colorScheme || (systemDark.matches ? "dark" : "light");
+        root.style.colorScheme = scheme;
+        document.querySelector('meta[name="theme-color"]').content =
+          scheme === "dark" ? "#292524" : "#fff7ed";
+      };
+      syncTheme();
+      systemDark.addEventListener("change", syncTheme);
+      new MutationObserver(syncTheme).observe(root, { attributeFilter: ["data-color-scheme"] });
     </script>
   </head>
   <body>
@@ -159,12 +163,28 @@ const allStructuredData = [
       import { registerSW } from "virtual:pwa-register";
       import Snackbar from "node-snackbar";
 
-      // pwa stuff
       if ("serviceWorker" in navigator) {
         const updateSW = registerSW({
-          onOfflineReady() {
+          onRegisteredSW(_, registration) {
+            if (!registration) return;
+            // Installed apps can resume an existing page after a long absence.
+            let lastCheck = Date.now();
+            const checkForUpdate = () => {
+              if (document.hidden || !navigator.onLine || registration.installing ||
+                  registration.waiting || Date.now() - lastCheck < 60 * 60 * 1000) return;
+              lastCheck = Date.now();
+              registration.update().catch(() => {
+                // A connection can still be unavailable after an online event.
+                lastCheck = 0;
+              });
+            };
+            document.addEventListener("visibilitychange", checkForUpdate);
+            window.addEventListener("online", checkForUpdate);
+          },
+          async onOfflineReady() {
+            await navigator.serviceWorker.ready;
             Snackbar.show({
-              text: "Offline ready.",
+              text: "ESV ready to read offline.",
               actionTextColor: "var(--accent)",
             });
           },
@@ -172,6 +192,8 @@ const allStructuredData = [
             Snackbar.show({
               text: "Update available.",
               actionText: "Update",
+              actionTextAria: "Update The Simple Bible",
+              duration: 15000,
               actionTextColor: "var(--accent)",
               onActionClick: function () {
                 updateSW();

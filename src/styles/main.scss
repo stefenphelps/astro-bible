@@ -65,18 +65,18 @@ header {
     &::view-transition-old(root),
     &::view-transition-new(root) {
       mix-blend-mode: normal;
-      animation: 380ms cubic-bezier(.35, .05, .25, 1) both;
       transform-origin: left center;
     }
   }
   :root:active-view-transition-type(forward)::view-transition-old(root),
   :root:active-view-transition-type(backward)::view-transition-new(root) {
     z-index: 1;
-    animation-name: turn-sheet;
+    // Keep the name in the shorthand so production minification preserves the duration.
+    animation: turn-sheet 380ms cubic-bezier(.35, .05, .25, 1) both;
   }
   :root:active-view-transition-type(forward)::view-transition-new(root),
   :root:active-view-transition-type(backward)::view-transition-old(root) {
-    animation-name: reveal-sheet;
+    animation: reveal-sheet 380ms cubic-bezier(.35, .05, .25, 1) both;
   }
   :root:active-view-transition-type(backward) {
     &::view-transition-new(root),

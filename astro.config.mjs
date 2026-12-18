@@ -32,8 +32,13 @@ export default defineConfig({
   integrations: [
     sitemap({ filter: (page) => new URL(page).pathname !== "/offline/" }),
     AstroPWAIntegration({
+      // Layout registers the worker and prompts before activating an update.
+      injectRegister: false,
+      registerType: "prompt",
       includeManifestIcons: false,
       generateSW: {
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
         globIgnores: ["404.html", "{esv,kjv,niv,nlt}/**"],
         // Netlify adds dpl to hashed asset URLs for deploy skew protection.
@@ -59,11 +64,12 @@ export default defineConfig({
         ],
       },
       manifest: {
+        id: "/",
         scope: "/",
         orientation: "portrait-primary",
         name: "The Simple Bible",
         short_name: "Bible",
-        description: "A well designed simple Bible app powered by Astro.",
+        description: "Read the Bible in four translations, highlight verses, and read the ESV offline.",
         categories: ["books", "education", "religious"],
         screenshots: [
           {
