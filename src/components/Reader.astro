@@ -1,0 +1,83 @@
+---
+import slugify from "slugify";
+import Chapter from "./Chapter.astro";
+import SharePreview from "./SharePreview.astro";
+import { bibleByTranslation } from "../content/bibles";
+import { bookPath, type TranslationId } from "../content/translations";
+
+interface Props {
+  translation: TranslationId;
+  bookName: string;
+}
+
+const { translation, bookName } = Astro.props;
+const bible = bibleByTranslation[translation];
+const books = Object.keys(bible);
+const index = books.indexOf(bookName);
+const chapters = Object.entries(bible[bookName]!);
+
+function neighbor(chapterIndex: number, step: -1 | 1) {
+  const local = chapters[chapterIndex + step];
+  if (local)
+    return { href: `#chapter-${local[0]}`, label: `Chapter ${local[0]}` };
+
+  const name = books[index + step];
+  if (!name) return;
+  const chapter = step === 1 ? "1" : Object.keys(bible[name]!).at(-1);
+  const path = bookPath(translation, slugify(name, { lower: true }));
+  return { href: `${path}#chapter-${chapter}`, label: `${name} ${chapter}` };
+}
+---
+
+<main class="wrapper" data-book-order={index}>
+  <h1>{bookName}</h1>
+  {chapters.map(([chapterNumber, verses], i) => (
+    <Chapter
+      translation={translation}
+      book={bookName}
+      chapterNumber={chapterNumber}
+      verses={verses}
+      previous={neighbor(i, -1)}
+      next={neighbor(i, 1)}
+    />
+  ))}
+</main>
+<SharePreview />
+
+<script>
+  // Keep jumps within a book lighter than turning to another book.
+  document.addEventListener("click", (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !document.startViewTransition ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const link =
+      event.target instanceof Element
+        ? event.target.closest<HTMLAnchorElement>(
+            '.chapter a[href^="#chapter-"]',
+          )
+        : null;
+    if (!link) return;
+    const target = document.getElementById(link.hash.slice(1));
+    if (!target) return;
+    const top = document
+      .querySelector("header")!
+      .getBoundingClientRect().bottom;
+    const direction =
+      target.getBoundingClientRect().top < top ? "passage-back" : "passage-next";
+    event.preventDefault();
+    const transition = document.startViewTransition(() => {
+      location.hash = link.hash;
+      target.scrollIntoView({ behavior: "instant" });
+      target.focus({ preventScroll: true });
+    });
+    transition.types?.add(direction);
+  });
+</script>

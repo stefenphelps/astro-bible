@@ -1,0 +1,85 @@
+<dialog id="share-preview" aria-labelledby="preview-heading">
+  <form method="dialog">
+    <h2 id="preview-heading">Share highlights</h2>
+    <button aria-label="Close preview">×</button>
+  </form>
+  <div class="passage"></div>
+  <div class="actions">
+    <button type="button" data-copy>
+      Copy text
+    </button>
+    <button type="button" data-link>
+      Copy link
+    </button>
+    <button type="button" data-share>
+      Share
+    </button>
+  </div>
+  <div role="status"></div>
+</dialog>
+<style>
+  dialog {
+    width: min(34rem, 94vw);
+    max-height: 90dvh;
+    border: none;
+    padding: 1.25rem;
+    border-radius: 1rem;
+    color: var(--text);
+    background: var(--bg);
+    font-size: var(--step-0);
+    &[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    &::backdrop {
+      background: rgb(0 0 0 / 50%);
+      backdrop-filter: blur(5px);
+    }
+  }
+  form,
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--step-1);
+  }
+  .passage {
+    white-space: pre-line;
+    overflow: auto;
+    margin: 1.25rem 0;
+    padding-left: 1rem;
+    border-left: 5px solid var(--accent);
+  }
+  button {
+    cursor: pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+  form button {
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .actions button {
+    flex: auto;
+    border: 1px solid currentColor;
+    border-radius: 2rem;
+    font-size: var(--step--1);
+    padding: 0.65rem;
+  }
+  [data-share] {
+    background: var(--text);
+    color: var(--bg);
+  }
+  [role="status"]:not(:empty) {
+    margin-top: 0.75rem;
+    font-size: var(--step--1);
+  }
+</style>

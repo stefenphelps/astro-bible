@@ -1,0 +1,47 @@
+---
+import Layout from "../../../../layouts/Layout.astro";
+import { passage, excerpt } from "../../../../content/passage";
+import { SITE_NAME } from "../../../../consts";
+
+const reading = passage(Astro.params);
+if (!reading) return new Response("Passage not found", { status: 404 });
+const { title, verses, path, name, edition } = reading;
+const { translation, book, selection } = Astro.params;
+---
+
+<Layout
+  shared
+  title={`${title} | ${SITE_NAME}`}
+  description={excerpt(verses.map((v) => v.text).join(" … "), 200)}
+  image={`/preview/${translation}/${book}/${selection}.png`}
+>
+  <main class="wrapper">
+    <h1>
+      {name} <small>{edition.label}</small>
+    </h1>
+    {verses.map(({ chapter, verse, text }) => (
+      <p>
+        <a href={`${path}#chapter-${chapter}-verse-${verse}`}>
+          Read {chapter}:{verse} in context →
+        </a>
+        {text}
+      </p>
+    ))}
+  </main>
+</Layout>
+<style>
+  small,
+  main a {
+    font-size: var(--step--1);
+  }
+  main a {
+    display: block;
+    width: fit-content;
+    margin-bottom: 0.5rem;
+    font-weight: bold;
+    box-shadow: inset 0 -0.4em var(--accent);
+  }
+  p {
+    margin: 2rem 0;
+  }
+</style>

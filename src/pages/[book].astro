@@ -6,7 +6,7 @@ import { bibleByTranslation } from "../content/bibles";
 import { defaultTranslationId } from "../content/translations";
 import { SITE_NAME } from "../consts";
 import Layout from "../layouts/Layout.astro";
-import Chapter from "../components/Chapter.astro";
+import Reader from "../components/Reader.astro";
 
 // Generate static paths from book names
 export async function getStaticPaths() {
@@ -19,7 +19,6 @@ export async function getStaticPaths() {
 }
 
 const { bookName } = Astro.props;
-const book = bibleByTranslation[defaultTranslationId][bookName]!;
 const title = `${bookName} | The Simple Bible`;
 const description = `Read ${bookName} in the ESV on The Simple Bible.`;
 const homeUrl = new URL("/", Astro.site ?? Astro.url);
@@ -61,18 +60,11 @@ const structuredData = [
 ];
 ---
 
-<Layout title={title} description={description} structuredData={structuredData}>
-  <main class="wrapper">
-    <h1>{bookName}</h1>
-    {
-      Object.entries(book).map(([chapterNumber, verses]) => (
-        <Chapter
-          translation={defaultTranslationId}
-          book={bookName}
-          chapterNumber={chapterNumber}
-          verses={verses as Record<string, string>}
-        />
-      ))
-    }
-  </main>
+<Layout
+  image={`/preview/${defaultTranslationId}/${Astro.params.book}/book.png`}
+  title={title}
+  description={description}
+  structuredData={structuredData}
+>
+  <Reader translation={defaultTranslationId} bookName={bookName} />
 </Layout>

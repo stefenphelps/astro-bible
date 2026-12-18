@@ -1,17 +1,31 @@
 ---
+type ChapterLink = { href: string; label: string } | undefined;
 interface Props {
+  previous: ChapterLink;
+  next: ChapterLink;
   translation: string;
   book: string;
   chapterNumber: string;
   verses: Record<string, string>;
 }
 
-const { translation, book, chapterNumber, verses } = Astro.props;
+const { translation, book, chapterNumber, verses, previous, next } = Astro.props;
 const entries = Object.entries(verses); // [["1", "In the beginning..."], ["2", "The earth..."], ...]
 ---
 
-<section class="chapter" id={`chapter-${chapterNumber}`}>
-  <h2>Chapter {chapterNumber}</h2>
+<section class="chapter" tabindex="-1" id={`chapter-${chapterNumber}`}>
+  <div class="chapter-heading">
+    <h2>Chapter {chapterNumber}</h2>
+    <nav aria-label="Chapter navigation">
+      {[previous, next].map((link, i) => link && (
+        <a href={link.href} aria-label={`${i ? "Next" : "Previous"}: ${link.label}`} title={link.label}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={i ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} />
+          </svg>
+        </a>
+      ))}
+    </nav>
+  </div>
   <nav>
     <ul>
       {
@@ -50,7 +64,8 @@ const entries = Object.entries(verses); // [["1", "In the beginning..."], ["2", 
 </section>
 
 <script>
-  import Snackbar from "node-snackbar";
+  import { maxSelectionLength } from "../content/translations";
+  import { trackReading } from "../scripts/reading";
   import slugify from "slugify";
 
   window.addEventListener("DOMContentLoaded", () => {
@@ -60,7 +75,9 @@ const entries = Object.entries(verses); // [["1", "In the beginning..."], ["2", 
     window.__verseHighlightInit = true;
 
     const verses = document.querySelectorAll<HTMLElement>(".chapter p");
-    const versesArray = Array.from(verses);
+    const versesArray = Array.from(verses).filter(
+      (verse) => verse.querySelector("span")?.textContent?.trim(),
+    );
     const [firstVerse] = versesArray;
     if (!firstVerse) {
       return;
@@ -69,6 +86,7 @@ const entries = Object.entries(verses); // [["1", "In the beginning..."], ["2", 
     const book = firstVerse.dataset.book || "Book";
     const translation = firstVerse.dataset.translation || "esv";
     const bookSlug = slugify(book, { lower: true });
+    trackReading(versesArray, translation, bookSlug);
     const storageKey = `highlighted:${translation}:${bookSlug}`;
 
     const loadHighlights = (): string[] => {
@@ -126,53 +144,67 @@ const entries = Object.entries(verses); // [["1", "In the beginning..."], ["2", 
       shareButton.hidden = highlighted.length === 0;
     };
 
-    shareButton.addEventListener("click", async () => {
-      const highlighted = getHighlightedVerses();
-      if (highlighted.length === 0) {
-        return;
-      }
+    const preview =
+      document.querySelector<HTMLDialogElement>("#share-preview")!;
+    const passage = preview.querySelector<HTMLElement>(".passage")!;
+    const status = preview.querySelector<HTMLElement>("[role=status]")!;
+    const copyLink = preview.querySelector<HTMLButtonElement>("[data-link]")!;
+    const share = preview.querySelector<HTMLButtonElement>("[data-share]")!;
+    let shareData: ShareData = {};
 
-      const versesText = highlighted
+    shareButton.addEventListener("click", () => {
+      const highlighted = getHighlightedVerses();
+      const selection = highlighted
+        .map(({ dataset }) => `${dataset.chapter}-${dataset.verse}`)
+        .join(",");
+      const text = highlighted
         .map((verse) => {
-          const chapter = verse.dataset.chapter;
-          const verseNum = verse.dataset.verse;
-          const text = verse.querySelector("span")?.textContent ?? "";
-          return `${book} ${chapter}:${verseNum} ${text}`;
+          const { chapter, verse: number } = verse.dataset;
+          return `${book} ${chapter}:${number} (${translation.toUpperCase()})\n${verse.querySelector("span")!.textContent}`;
         })
         .join("\n\n");
 
-      const shareData = {
-        title: `${book} Highlights`,
-        text: versesText,
-        url: window.location.href,
-      };
+      shareData = { title: `${book} Highlights`, text };
+      // Keep very large selections shareable as text without truncating them.
+      copyLink.hidden = selection.length > maxSelectionLength;
+      if (!copyLink.hidden) {
+        shareData.url = new URL(
+          `/share/${translation}/${bookSlug}/${selection}/`,
+          location.origin,
+        ).href;
+      }
+      passage.textContent = text;
+      status.textContent = copyLink.hidden
+        ? "This selection is too long for a link. You can still copy the text."
+        : "";
+      share.hidden = typeof navigator.share !== "function";
+      preview.showModal();
+      passage.scrollTop = 0;
+    });
 
+    async function copy(value: string, message: string) {
       try {
-        if (navigator.share) {
-          await navigator.share(shareData);
-          Snackbar.show({
-            actionTextColor: "var(--accent)",
-            text: "Highlights shared successfully.",
-          });
-          return;
-        }
-        await navigator.clipboard.writeText(versesText);
-        Snackbar.show({
-          actionTextColor: "var(--accent)",
-          text: "Copied highlights to clipboard.",
-        });
+        await navigator.clipboard.writeText(value);
+        status.textContent = message;
+      } catch {
+        status.textContent =
+          "Couldn’t copy. Select and copy the passage manually.";
+      }
+    }
+
+    preview
+      .querySelector("[data-copy]")!
+      .addEventListener("click", () => copy(shareData.text!, "Text copied."));
+    copyLink.addEventListener("click", () =>
+      copy(shareData.url!, "Link copied."),
+    );
+    share.addEventListener("click", async () => {
+      try {
+        await navigator.share(shareData);
+        preview.close();
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        try {
-          await navigator.clipboard.writeText(versesText);
-          Snackbar.show({
-            actionTextColor: "var(--accent)",
-            text: "Copied highlights to clipboard.",
-          });
-        } catch (clipboardError) {
-          console.error("Sharing failed:", clipboardError);
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          status.textContent = "Couldn’t share. Try copying instead.";
         }
       }
     });
@@ -228,8 +260,31 @@ const entries = Object.entries(verses); // [["1", "In the beginning..."], ["2", 
         font-size: 12px;
       }
     }
-    h2 {
-      margin: 3rem 0 0 0;
+    &:focus-visible {
+      outline: none;
+      h2 {
+        box-shadow: inset 0 -0.18em var(--accent);
+      }
+    }
+    .chapter-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 3rem;
+      h2 { margin: 0; }
+      nav { display: flex; }
+      a {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        &:hover, &:focus-visible {
+          box-shadow: none;
+          background: color-mix(in srgb, var(--text) 8%, transparent);
+        }
+      }
     }
     p {
       position: relative;

@@ -135,6 +135,7 @@ import {
   <output aria-live="polite"></output>
 </dialog>
 <script>
+  import { bookPath } from "../content/translations";
   import Snackbar from "node-snackbar";
 
   const stickyElm = document.querySelector("header");
@@ -212,28 +213,6 @@ import {
     setColorScheme(scheme);
   });
 
-  const restoreVersePosition = () => {
-    const storedId = sessionStorage.getItem("translation-anchor");
-    if (!storedId) {
-      return;
-    }
-    sessionStorage.removeItem("translation-anchor");
-    const target = document.getElementById(storedId);
-    if (!target) {
-      return;
-    }
-    requestAnimationFrame(() => {
-      const header = document.querySelector("header");
-      const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
-      const targetTop = target.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo(0, targetTop - headerBottom);
-    });
-  };
-
-  window.addEventListener("DOMContentLoaded", restoreVersePosition, {
-    once: true,
-  });
-
   // share toggle
   const storedShare = localStorage.getItem("share-enabled");
   const shareEnabled = storedShare ? storedShare === "true" : false;
@@ -258,31 +237,30 @@ import {
     firstPathPart && translations.includes(firstPathPart)
       ? firstPathPart
       : defaultTranslation;
-  const storedTranslation = localStorage.getItem("translation");
   const syncTranslationSelect = () => {
-    translationSelect.value = navigator.onLine
-      ? storedTranslation || currentTranslation
-      : currentTranslation;
+    const storedTranslation = localStorage.getItem("translation");
+    translationSelect.value =
+      navigator.onLine && !currentPath
+        ? storedTranslation || currentTranslation
+        : currentTranslation;
   };
   syncTranslationSelect();
+  window.addEventListener("pageshow", syncTranslationSelect);
   window.addEventListener("online", syncTranslationSelect);
   window.addEventListener("offline", syncTranslationSelect);
 
-  const storeVersePosition = () => {
+  const verseHash = () => {
     const verses = Array.from(document.querySelectorAll(".chapter p"));
-    if (!verses.length) {
-      return;
+    if (!verses.length || !window.scrollY) {
+      return "";
     }
     const header = document.querySelector("header");
     const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
     const firstVisible =
       verses.find(
-        (verse) => verse.getBoundingClientRect().top >= headerBottom - 1,
+        (verse) => verse.getBoundingClientRect().bottom > headerBottom,
       ) ?? verses[verses.length - 1];
-    if (!firstVisible || !firstVisible.id) {
-      return;
-    }
-    sessionStorage.setItem("translation-anchor", firstVisible.id);
+    return firstVisible ? `#${firstVisible.id}` : "";
   };
 
   const showOfflineTranslationToast = () => {
@@ -312,19 +290,13 @@ import {
       ? pathParts.slice(1)
       : pathParts;
     const basePath = pathWithoutTranslation.join("/");
-    storeVersePosition();
 
     if (!basePath) {
       window.location.assign(selected === "esv" ? "/" : `/${selected}/`);
       return;
     }
 
-    if (selected === "esv") {
-      window.location.assign(`/${basePath}/`);
-      return;
-    }
-
-    window.location.assign(`/${selected}/${basePath}/`);
+    window.location.assign(bookPath(selected, basePath) + verseHash());
   });
 
   // questions popup

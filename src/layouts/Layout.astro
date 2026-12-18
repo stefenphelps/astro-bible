@@ -10,6 +10,7 @@ export interface Props {
   title: string;
   description: string;
   image?: string;
+  shared?: boolean;
   structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
@@ -17,6 +18,7 @@ const {
   title = SITE_NAME,
   description = SITE_DESCRIPTION,
   image = "/opengraph.png",
+  shared = false,
   structuredData = [],
 } = Astro.props;
 const siteUrl = Astro.site ?? Astro.url;
@@ -56,6 +58,46 @@ const allStructuredData = [
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script is:inline>
+      // Register before the first paint, including when restored from history.
+      window.addEventListener("pageswap", () => {
+        const reader = document.querySelector("[data-book-order]");
+        if (!reader) return;
+        const top = document.querySelector("header").getBoundingClientRect().bottom;
+        const chapter = Array.from(reader.querySelectorAll(".chapter")).find(
+          (section) => section.getBoundingClientRect().bottom > top,
+        );
+        const number = Number(chapter?.id.split("-")[1] || 1);
+        // Keep the last passage while the reader browses the book list.
+        sessionStorage.setItem("turn-from", JSON.stringify({
+          book: Number(reader.dataset.bookOrder),
+          chapter: number,
+        }));
+      });
+
+      window.addEventListener("pagereveal", ({ viewTransition }) => {
+        if (!viewTransition?.types) return;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          viewTransition.skipTransition();
+          return;
+        }
+        const reader = document.querySelector("[data-book-order]");
+        if (!reader) {
+          if (document.querySelector(".books")) viewTransition.types.add("backward");
+          return;
+        }
+        const from = JSON.parse(sessionStorage.getItem("turn-from") || "null");
+        const book = Number(reader.dataset.bookOrder);
+        const chapter = Number(location.hash.match(/^#chapter-(\d+)/)?.[1]);
+        if (from?.book === book) {
+          if (chapter && chapter !== from.chapter) {
+            viewTransition.types.add(chapter > from.chapter ? "passage-next" : "passage-back");
+          }
+          return;
+        }
+        viewTransition.types.add(!from || book > from.book ? "forward" : "backward");
+      });
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
@@ -72,7 +114,12 @@ const allStructuredData = [
     <meta property="og:description" content={description} />
     <meta property="og:image" content={socialImageUrl} />
     <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:height"
+      content={image === "/opengraph.png" ? "600" : "630"}
+    />
+    <meta property="og:image:alt" content={title} />
+    {shared && <meta name="robots" content="noindex" />}
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content={canonicalUrl} />
@@ -99,7 +146,13 @@ const allStructuredData = [
     </script>
   </head>
   <body>
-    <Header />
+    {shared ? (
+      <header class="wrapper">
+        <a href="/">{SITE_NAME}</a>
+      </header>
+    ) : (
+      <Header />
+    )}
     <slot />
     <Footer />
     <script>
