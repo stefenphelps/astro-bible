@@ -6,7 +6,7 @@ import {
 } from "../content/pastorDenominations";
 ---
 
-<header>
+<header class:list={{ reading: Boolean(Astro.params.book) }}>
   <div class="wrapper">
     <h1><a href="/" class="logo">The Bible</a></h1>
     <div class="translation-select-wrap">
@@ -415,7 +415,13 @@ import {
     z-index: 10;
     top: -1px;
     background: var(--transparent-bg);
-    transition: 350ms ease;
+    transition: background-color 350ms ease, box-shadow 350ms ease;
+
+    // Keep chapter jumps from repainting passage text through the toolbar.
+    &.reading {
+      background: var(--bg);
+      backdrop-filter: none;
+    }
     .wrapper {
       display: flex;
       align-items: center;

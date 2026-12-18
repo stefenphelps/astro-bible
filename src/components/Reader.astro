@@ -45,7 +45,8 @@ function neighbor(chapterIndex: number, step: -1 | 1) {
 <SharePreview />
 
 <script>
-  // Keep jumps within a book lighter than turning to another book.
+  // Let the browser handle fragment scrolling, focus and history. A document
+  // transition here also captures the sticky toolbar, which flickers in WebKit.
   document.addEventListener("click", (event) => {
     if (
       event.defaultPrevented ||
@@ -54,7 +55,6 @@ function neighbor(chapterIndex: number, step: -1 | 1) {
       event.ctrlKey ||
       event.shiftKey ||
       event.altKey ||
-      !document.startViewTransition ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
@@ -70,14 +70,16 @@ function neighbor(chapterIndex: number, step: -1 | 1) {
     const top = document
       .querySelector("header")!
       .getBoundingClientRect().bottom;
-    const direction =
-      target.getBoundingClientRect().top < top ? "passage-back" : "passage-next";
-    event.preventDefault();
-    const transition = document.startViewTransition(() => {
-      location.hash = link.hash;
-      target.scrollIntoView({ behavior: "instant" });
-      target.focus({ preventScroll: true });
+    const offset = target.getBoundingClientRect().top < top ? -6 : 6;
+    requestAnimationFrame(() => {
+      if (event.defaultPrevented) return;
+      target.closest(".chapter")?.animate(
+        [
+          { opacity: 0.65, transform: `translateY(${offset}px)` },
+          { opacity: 1, transform: "translateY(0)" },
+        ],
+        { duration: 180, easing: "ease-out" },
+      );
     });
-    transition.types?.add(direction);
   });
 </script>
